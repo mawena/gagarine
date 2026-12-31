@@ -4,10 +4,10 @@ import gi
 
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gtk, Pango
 
-from . import donnees
-from .graphiques import Coeurs, Courbe, Jauge, Palette, couleur_hex
+from . import donnees, donnees_materiel
+from .graphiques import Coeurs, Courbe, CourbeSimple, Jauge, Palette, couleur_hex
 from .outils import ListeEncadree, PageLarge, Section, Voyant, changer_classe, echappe, etiquette, synchroniser
 
 BASELINE = getattr(Gtk.Align, 'BASELINE_FILL', Gtk.Align.BASELINE)
@@ -58,11 +58,14 @@ class PageApercu(PageLarge):
 
         self._phrase_etat()
         self._instruments()
+        self._materiel()
         self._courbe()
         self._colonnes_du_bas()
 
         self.source.connect('ram', lambda *_: self.maj_ram())
         self.source.connect('etat', lambda *_: self.maj_etat())
+        self.source.connect('materiel', lambda *_: self.maj_materiel())
+        self.connect('map', lambda *_: self.maj_materiel())
         self.source.connect('historique', lambda *_: self.maj_historique())
         self.maj_ram()
         self.maj_etat()
@@ -145,6 +148,56 @@ class PageApercu(PageLarge):
         carte.append(self.cpu_legende)
         self.groupe_cpu = carte
         droite.append(carte)
+
+    # --- matériel (1.6.0) : une tuile par carte graphique, disque, réseau connecté et batterie ---
+    def _materiel(self):
+        self.section_materiel = Section('Matériel')
+        self.section_materiel.set_visible(False)
+        self.grille_materiel = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=1,
+                                           max_children_per_line=6, column_spacing=14, row_spacing=14)
+        self.grille_materiel.add_css_class('grille')
+        self.section_materiel.ajouter(self.grille_materiel)
+        self.tuiles = {}
+        self.add(self.section_materiel)
+
+    def _tuile(self, page, icone, titre, jeton, maxi):
+        boite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=170)
+        tete = Gtk.Box(spacing=8)
+        tete.append(Gtk.Image.new_from_icon_name(icone))
+        nom = Gtk.Label(label=titre, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, max_width_chars=18)
+        nom.add_css_class('titre-mesure')
+        tete.append(nom)
+        tuile = Gtk.Button(child=boite, tooltip_text=titre)
+        tuile.valeur = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        tuile.valeur.add_css_class('valeur-tuile')
+        tuile.detail = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=22)
+        tuile.detail.add_css_class('legende-instrument')
+        tuile.courbe = CourbeSimple(self.palette, jeton, maxi or donnees_materiel.haut_echelle, mini=True)
+        for w in (tete, tuile.valeur, tuile.detail, tuile.courbe):
+            boite.append(w)
+        tuile.add_css_class('card')
+        tuile.add_css_class('tuile')
+        tuile.connect('clicked', lambda _b: self.fenetre.aller_a(page))
+        self.grille_materiel.append(Gtk.FlowBoxChild(child=tuile, focusable=False))
+        return tuile
+
+    def maj_materiel(self):
+        if not self.source.materiel or not self.get_mapped():
+            return
+        tuiles = donnees_materiel.tuiles(self.source.materiel)
+        if [t[0] for t in tuiles] != list(self.tuiles):
+            self.grille_materiel.remove_all()
+            self.tuiles = {cle: self._tuile(page, icone, titre, jeton, maxi)
+                           for cle, page, icone, titre, _v, _d, _c, jeton, maxi in tuiles}
+            n = len(tuiles)
+            self.grille_materiel.set_max_children_per_line(3 if n in (3, 6, 9) else min(6, max(1, n)))      # rangées pleines
+        for cle, _page, _icone, titre, valeur, detail, courbe, _jeton, _maxi in tuiles:
+            t = self.tuiles[cle]
+            t.valeur.set_label(valeur)
+            t.detail.set_label(detail or ' ')
+            t.courbe.maj(self.source.courbes.get(courbe, ()))
+            t.update_property([Gtk.AccessibleProperty.LABEL], [f'{titre} : {valeur}, {detail}'])
+        self.section_materiel.set_visible(bool(tuiles))
 
     def _courbe(self):
         selecteur = Gtk.Box()

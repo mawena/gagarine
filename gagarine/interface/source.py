@@ -1,5 +1,6 @@
 """Sources de données de l'interface : sous-processus asynchrones, lecture de /proc/meminfo et /proc/stat, signaux vers les pages."""
 import shutil
+import threading
 import time
 from collections import deque
 
@@ -8,7 +9,9 @@ import gi
 gi.require_version('Gio', '2.0')
 from gi.repository import Gio, GLib, GObject
 
-from . import donnees
+from gagarine import materiel
+
+from . import donnees, donnees_materiel
 
 DUREE_COURBE = 300          # secondes d'historique de la courbe (5 minutes)
 DELAI_COMMANDE = 8          # secondes au plus pour une commande de lecture
@@ -16,6 +19,7 @@ PERIODE_COMMANDES = 2500    # ms entre deux lectures de l'état et de la file
 PERIODE_JOURNAL = 5000      # ms entre deux lectures du journal
 PERIODE_OPTIONS = 10000     # ms entre deux lectures du ménage et des applications
 PERIODE_HISTORIQUE = 30000  # ms entre deux lectures de l'historique (une mesure par minute)
+PERIODE_PROGRAMMES = 2000   # ms entre deux relevés de tous les programmes, seulement si une page les montre
 NOMBRE_EVENEMENTS = 200
 
 
@@ -97,7 +101,8 @@ class Source(GObject.Object):
     """
 
     __gsignals__ = {n: (GObject.SignalFlags.RUN_FIRST, None, ())
-                    for n in ('ram', 'etat', 'file', 'journal', 'erreurs', 'menage', 'applications', 'appris', 'historique')}
+                    for n in ('ram', 'etat', 'file', 'journal', 'erreurs', 'menage', 'applications', 'appris', 'historique',
+                              'materiel', 'programmes')}
 
     def __init__(self, executeur=None):
         super().__init__()
@@ -123,6 +128,15 @@ class Source(GObject.Object):
         self.periodes_suivies = set()
         self.options = {}           # clé -> (message d'erreur, commande inconnue ?) ; absente si tout va bien
         self._minuteries = []
+        # matériel (1.6.0) : mesuré dans un fil à part, pour qu'un disque ou un pilote lent ne fige jamais la fenêtre
+        self.echantillonneur = materiel.Echantillonneur()
+        self.sonde_nvidia = materiel.SondeNvidia()
+        self.materiel = None
+        self.courbes = {}           # clé de donnees_materiel.releves -> deque (instant monotone, valeur)
+        self.mesureur = None
+        self.programmes = None
+        self._demandeurs = set()    # pages visibles qui montrent les programmes
+        self._mesure_en_cours = self._programmes_en_cours = self._arretee = False
 
     # --- cycle de vie ---
     def demarrer(self):
@@ -130,13 +144,17 @@ class Source(GObject.Object):
         self.rafraichir()
         self.rafraichir_journal()
         self.rafraichir_options()
+        self.mesurer_materiel()
         self._minuteries = [GLib.timeout_add(1000, self._tic_ram),
                             GLib.timeout_add(PERIODE_COMMANDES, self._tic_commandes),
                             GLib.timeout_add(PERIODE_JOURNAL, self._tic_journal),
                             GLib.timeout_add(PERIODE_OPTIONS, self._tic_options),
-                            GLib.timeout_add(PERIODE_HISTORIQUE, self._tic_historique)]
+                            GLib.timeout_add(PERIODE_HISTORIQUE, self._tic_historique),
+                            GLib.timeout_add(1000, self._tic_materiel),
+                            GLib.timeout_add(PERIODE_PROGRAMMES, self._tic_programmes)]
 
     def arreter(self):
+        self._arretee = True
         for m in self._minuteries:
             GLib.source_remove(m)
         self._minuteries = []
@@ -161,6 +179,89 @@ class Source(GObject.Object):
         for periode in sorted(self.periodes_suivies):
             self.rafraichir_historique(periode)
         return GLib.SOURCE_CONTINUE
+
+    def _tic_materiel(self):
+        self.mesurer_materiel()
+        return GLib.SOURCE_CONTINUE
+
+    def _tic_programmes(self):
+        self.mesurer_programmes()
+        return GLib.SOURCE_CONTINUE
+
+    # --- matériel et programmes (1.6.0) ---
+    def _en_fil(self, travail, suite):
+        """travail() dans un fil, puis suite(résultat ou None) dans la boucle principale."""
+        def fil():
+            try:
+                res = travail()
+            except Exception as e:      # un pilote étrange ne doit pas arrêter les mesures suivantes
+                print(f'gagarine-interface : mesure du matériel : {e!r}')
+                res = None
+            GLib.idle_add(lambda: suite(res) and False)
+        threading.Thread(target=fil, daemon=True).start()
+
+    def mesurer_materiel(self):
+        if self._mesure_en_cours:
+            return
+        self._mesure_en_cours = True
+        cartes = self.sonde_nvidia.cartes
+
+        def travail():
+            return self.echantillonneur.mesurer(cartes), self.echantillonneur.cartes.nvidia_eveillee()
+
+        def suite(res):
+            self._mesure_en_cours = False
+            if res and not self._arretee:
+                self.appliquer_materiel(res[0])
+                if self.sonde_nvidia.a_lire(time.monotonic(), res[1]):
+                    self.executeur.lancer(self.sonde_nvidia.commande(), lambda r: self.sonde_nvidia.noter(
+                        time.monotonic(), r.sortie if r.ok else None), delai=materiel.DELAI_NVIDIA_S, cle='nvidia')
+        self._en_fil(travail, suite)
+
+    def appliquer_materiel(self, m):
+        """Garde une mesure, allonge les courbes et prévient les pages."""
+        self.materiel = m
+        releves = donnees_materiel.releves(m)
+        temperature = (self.processeur() or {}).get('temperature')
+        if temperature is not None:
+            releves['cpu:temperature'] = temperature
+        releves.update({f'coeur:{i}': v for i, v in enumerate(self.cpu_coeurs)})
+        maintenant = time.monotonic()
+        for cle, valeur in releves.items():
+            self.courbes.setdefault(cle, deque()).append((maintenant, valeur))
+        for cle, points in list(self.courbes.items()):
+            while points and maintenant - points[0][0] > DUREE_COURBE + 5:
+                points.popleft()
+            if not points:
+                del self.courbes[cle]       # appareil débranché depuis plus de cinq minutes
+        self.emit('materiel')
+
+    def suivre_programmes(self, page, actif):
+        """Une page montre (ou ne montre plus) les programmes : sans page visible, ils ne sont pas mesurés."""
+        (self._demandeurs.add if actif else self._demandeurs.discard)(page)
+        if actif:
+            self.mesurer_programmes()
+
+    def mesurer_programmes(self):
+        if not self._demandeurs or self._programmes_en_cours or self._arretee:
+            return
+        self._programmes_en_cours = True
+        if self.mesureur is None:
+            self.mesureur = materiel.Programmes(self.echantillonneur.l)
+        sonde = self.sonde_nvidia
+        # `pmon` réveillerait une carte au repos : on ne le lance que si elle travaille
+        if not (sonde.cartes and sonde.vides < materiel.REPOS_NVIDIA and self.echantillonneur.cartes.nvidia_eveillee() and
+                self.executeur.lancer(['nvidia-smi', 'pmon', '-c', '1', '-s', 'um'], lambda r: self._mesurer_programmes(
+                    materiel.analyser_pmon(r.sortie) if r.ok else None), delai=materiel.DELAI_NVIDIA_S, cle='pmon')):
+            self._mesurer_programmes(None)
+
+    def _mesurer_programmes(self, nvidia):
+        def suite(res):
+            self._programmes_en_cours = False
+            if res is not None and not self._arretee:
+                self.programmes = res
+                self.emit('programmes')
+        self._en_fil(lambda: self.mesureur.mesurer(time.monotonic(), nvidia), suite)
 
     # --- RAM, lue dans le processus ---
     def lire_cpu(self):

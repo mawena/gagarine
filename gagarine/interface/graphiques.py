@@ -25,6 +25,8 @@ SECOURS = {
     'gagarine_calme': (0.15, 0.64, 0.41), 'gagarine_vigilance': (0.90, 0.65, 0.04), 'gagarine_alerte': (0.88, 0.11, 0.14),
     'gagarine_calme_fond': (0.15, 0.64, 0.41), 'gagarine_vigilance_fond': (0.90, 0.65, 0.04),
     'gagarine_alerte_fond': (0.88, 0.11, 0.14),
+    'gagarine_gpu': (0.05, 0.54, 0.58), 'gagarine_disque': (0.60, 0.42, 0.27), 'gagarine_reseau': (0.36, 0.36, 0.84),
+    'gagarine_batterie': (0.48, 0.50, 0.12),
 }
 JETONS = tuple(SECOURS)
 DEFAUTS_REGLAGES = {'vigilance': 85, 'seuil': 95, 'urgence': 98}
@@ -461,3 +463,135 @@ class Coeurs(Gtk.DrawingArea):
         for type_, x0, _x1 in plan['groupes']:
             layout = mise_en_page(self, 'Performants (P)' if type_ == 'P' else 'Économes (E)', 0.8)
             _ecrire(cr, layout, x0, h + 8, fg, 0.62)
+
+
+class CourbeSimple(Gtk.DrawingArea):
+    """Une seule grandeur sur les 5 dernières minutes : aire et trait d'une couleur, haut de l'axe et zéro à droite (1.6.0).
+
+    `points` : suite de (instant monotone, valeur), partagée avec la source. `maxi` : haut fixe (100 pour des %) ou
+    fonction du maximum visible (débits, watts). `mini` : sans axe ni textes, pour les tuiles et les cœurs."""
+
+    TROU = 6      # secondes sans mesure (mise en veille du poste) : le trait s'interrompt
+
+    def __init__(self, palette, jeton, maxi=100, texte_axe=None, mini=False, hauteur=None):
+        super().__init__()
+        self.palette, self.jeton, self.maxi, self.mini = palette, jeton, maxi, mini
+        self.texte_axe = texte_axe or (lambda v: f'{v:g} %')
+        self.points = ()
+        self.set_content_height(hauteur or (36 if mini else 130))
+        self.set_hexpand(True)
+        self.set_draw_func(self._dessiner)
+
+    def maj(self, points, libelle=None):
+        self.points = points
+        if libelle:
+            self.update_property([Gtk.AccessibleProperty.LABEL], [libelle])
+        self.queue_draw()
+
+    def troncons(self, maintenant):
+        """Mesures visibles, coupées là où il en manque."""
+        res = []
+        for t, v in self.points:
+            if maintenant - t > DUREE_COURBE:
+                continue
+            if not res or t - res[-1][-1][0] > self.TROU:
+                res.append([])
+            res[-1].append((t, v))
+        return res
+
+    def _dessiner(self, _zone, cr, largeur, hauteur):
+        fg, c, maintenant = _fg(self), couleur(self, self.jeton), time.monotonic()
+        troncons = self.troncons(maintenant)
+        haut_axe = self.maxi(max((v for tr in troncons for _, v in tr), default=0)) if callable(self.maxi) else self.maxi
+        droite, haut, bas = 0, 3, 2
+        if not self.mini:
+            textes = [mise_en_page(self, self.texte_axe(v), 0.8) for v in (haut_axe, 0)]
+            droite, haut, bas = max(_taille(x)[0] for x in textes) + 8, 8, 22
+        w, h = max(1, largeur - droite), max(1, hauteur - haut - bas)
+
+        def xy(t, v):
+            return w * (1 - (maintenant - t) / DUREE_COURBE), haut + h * (1 - max(0.0, min(1.0, v / haut_axe)))
+        cr.set_line_width(1)
+        for f in ((0,) if self.mini else (0, 0.25, 0.5, 0.75, 1)):
+            _source(cr, fg, 0.14 if f == 0 else 0.07)
+            y = round(haut + h * (1 - f)) + 0.5
+            cr.move_to(0, y)
+            cr.line_to(w, y)
+            cr.stroke()
+        if not self.mini:
+            for layout, y in zip(textes, (haut, haut + h)):
+                tw, th = _taille(layout)
+                _ecrire(cr, layout, largeur - tw, y - th / 2, fg, 0.6)
+            for texte, f in (('−5 min', 0), ('maintenant', 1)):
+                layout = mise_en_page(self, texte, 0.8)
+                _ecrire(cr, layout, f * (w - _taille(layout)[0]), haut + h + 5, fg, 0.6)
+        cr.save()
+        cr.rectangle(0, 0, w + 4, haut + h + 1)
+        cr.clip()
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        for tr in troncons:
+            pts = [xy(t, v) for t, v in tr]
+            if len(pts) > 1:
+                Courbe._chemin(cr, pts)
+                cr.line_to(pts[-1][0], haut + h)
+                cr.line_to(pts[0][0], haut + h)
+                cr.close_path()
+                degrade = cairo.LinearGradient(0, haut, 0, haut + h)
+                degrade.add_color_stop_rgba(0, c[0], c[1], c[2], 0.30)
+                degrade.add_color_stop_rgba(1, c[0], c[1], c[2], 0.04)
+                cr.set_source(degrade)
+                cr.fill()
+                Courbe._chemin(cr, pts)
+                _source(cr, c)
+                cr.set_line_width(1.5 if self.mini else 2)
+                cr.stroke()
+        cr.restore()
+        if troncons and not self.mini and maintenant - troncons[-1][-1][0] < self.TROU:
+            x, y = xy(*troncons[-1][-1])
+            _source(cr, c)
+            cr.arc(min(x, w - 3.5), y, 3.5, 0, 2 * math.pi)
+            cr.fill()
+
+
+class Repartition(Gtk.DrawingArea):
+    """Barre découpée en parts ; `parts` : [(valeur, jeton ou None, opacité)] ; None : couleur du texte."""
+
+    def __init__(self, palette, hauteur=20):
+        super().__init__()
+        self.palette, self.parts = palette, []
+        self.set_content_height(hauteur)
+        self.set_hexpand(True)
+        self.set_draw_func(self._dessiner)
+
+    def maj(self, parts, libelle):
+        self.parts = parts
+        self.update_property([Gtk.AccessibleProperty.LABEL], [libelle])
+        self.queue_draw()
+
+    def _dessiner(self, _zone, cr, largeur, hauteur):
+        total = sum(p[0] for p in self.parts) or 1
+        _rect_arrondi(cr, 0, 0, largeur, hauteur, 5)
+        cr.clip()
+        x = 0
+        for valeur, jeton, alpha in self.parts:
+            w = largeur * valeur / total
+            _source(cr, couleur(self, jeton) if jeton else _fg(self), alpha)
+            cr.rectangle(x, 0, max(0, w - 2), hauteur)
+            cr.fill()
+            x += w
+
+
+class Puce(Gtk.DrawingArea):
+    """Petit carré de couleur d'une légende."""
+
+    def __init__(self, palette, jeton, alpha=1.0):
+        super().__init__(valign=Gtk.Align.CENTER)
+        self.palette = palette
+        self.set_content_width(10)
+        self.set_content_height(10)
+
+        def dessiner(_z, cr, w, h):
+            _rect_arrondi(cr, 0, 0, w, h, 3)
+            _source(cr, couleur(self, jeton) if jeton else _fg(self), alpha)
+            cr.fill()
+        self.set_draw_func(dessiner)

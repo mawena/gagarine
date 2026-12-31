@@ -1,0 +1,217 @@
+{
+ "gpus": [
+  {
+   "id": "0000:01:00.0",
+   "vendeur": "NVIDIA",
+   "nom": "NVIDIA GeForce RTX 2060 with Max-Q Design",
+   "carte": "card2",
+   "pilote": "nvidia",
+   "adresse": "0000:01:00.0",
+   "endormie": false,
+   "version_pilote": "620.85.02",
+   "utilisation": 46.0,
+   "memoire_utilisee_mo": 2870.0,
+   "memoire_totale_mo": 6144.0,
+   "temperature_c": 61.0,
+   "puissance_w": 38.4,
+   "puissance_max_w": 65.0,
+   "frequence_mhz": 1455.0,
+   "frequence_max_mhz": 2100.0,
+   "frequence_memoire_mhz": 1375.0,
+   "ventilateur": null,
+   "encodeur": 12.0,
+   "decodeur": 0.0,
+   "lien": "PCIe 3.0 ×8"
+  },
+  {
+   "id": "0000:04:00.0",
+   "vendeur": "AMD",
+   "nom": "AMD Radeon Vega Series",
+   "carte": "card1",
+   "pilote": "amdgpu",
+   "adresse": "0000:04:00.0",
+   "endormie": false,
+   "utilisation": 21,
+   "memoire_utilisee_mo": 454.58984375,
+   "memoire_totale_mo": 512.0,
+   "memoire_partagee_mo": 1237.69921875,
+   "memoire_partagee_totale_mo": 11462.73046875,
+   "video": 0,
+   "frequence_mhz": 400.0,
+   "frequence_max_mhz": 1750,
+   "frequence_memoire_mhz": 1600,
+   "temperature_c": 44.0,
+   "puissance_w": 5.0,
+   "lien": "PCIe 4.0 ×16"
+  }
+ ],
+ "disques": [
+  {
+   "id": "nvme0n1",
+   "nom": "WDC PC SN530 SDBPNPZ-1T00-1002",
+   "type": "SSD NVMe",
+   "amovible": false,
+   "lecture_seule": false,
+   "taille_octets": 1024209543168,
+   "lu_octets": 219017310208,
+   "ecrit_octets": 115322778624,
+   "temperature_c": 40.85,
+   "lien": "PCIe 3.0 ×4",
+   "volumes": [
+    {
+     "peripherique": "/dev/mapper/ubuntu--vg-ubuntu--lv",
+     "montage": "/",
+     "systeme": "ext4",
+     "disques": [
+      "nvme0n1"
+     ],
+     "total_octets": 736538779648,
+     "utilise_octets": 136737071104,
+     "libre_octets": 562312392704
+    },
+    {
+     "peripherique": "/dev/nvme0n1p6",
+     "montage": "/boot",
+     "systeme": "ext4",
+     "disques": [
+      "nvme0n1"
+     ],
+     "total_octets": 2040373248,
+     "utilise_octets": 80269312,
+     "libre_octets": 1835954176
+    },
+    {
+     "peripherique": "/dev/nvme0n1p1",
+     "montage": "/boot/efi",
+     "systeme": "vfat",
+     "disques": [
+      "nvme0n1"
+     ],
+     "total_octets": 268435456,
+     "utilise_octets": 40476672,
+     "libre_octets": 227958784
+    }
+   ],
+   "lecture_o_s": 12400000.0,
+   "ecriture_o_s": 2300000.0,
+   "activite": 9.0
+  }
+ ],
+ "reseau": [
+  {
+   "id": "wlp2s0",
+   "type": "Wi-Fi",
+   "connectee": true,
+   "pilote": "iwlwifi",
+   "mac": "02:00:00:00:00:01",
+   "ipv4": "192.168.1.24",
+   "ipv6": [
+    "fd00::24"
+   ],
+   "vitesse_mbit": null,
+   "signal_dbm": -34,
+   "recu_octets": 5519135643,
+   "envoye_octets": 210401000,
+   "reception_o_s": 3400000.0,
+   "envoi_o_s": 210000.0
+  },
+  {
+   "id": "tailscale0",
+   "type": "VPN",
+   "connectee": true,
+   "pilote": null,
+   "mac": null,
+   "ipv4": "10.8.0.2",
+   "ipv6": [
+    "fd00::25"
+   ],
+   "vitesse_mbit": null,
+   "signal_dbm": null,
+   "recu_octets": 233701517,
+   "envoye_octets": 28030452,
+   "reception_o_s": 42000.0,
+   "envoi_o_s": 19000.0
+  }
+ ],
+ "batteries": [
+  {
+   "id": "BAT0",
+   "nom": "ASUSTeK ASUS Battery",
+   "charge": 63,
+   "statut": "Discharging",
+   "puissance_w": 23.037,
+   "tension_v": 15.833,
+   "energie_wh": 31.602,
+   "energie_pleine_wh": 50.238,
+   "energie_neuve_wh": 75.998,
+   "sante": 66.1,
+   "cycles": null,
+   "technologie": "Li-ion",
+   "limite": 80,
+   "reste_s": 4938.45552806355
+  }
+ ],
+ "secteur": false,
+ "memoire": {
+  "total_mo": 22925.46484375,
+  "libre_mo": 5732.69921875,
+  "disponible_mo": 16019.37890625,
+  "cache_mo": 11045.53515625,
+  "programmes_mo": 6147.23046875,
+  "partagee_mo": 206.0234375,
+  "noyau_mo": 829.33203125,
+  "a_ecrire_mo": 13.0703125,
+  "engagee_mo": 10892.25390625,
+  "swap_total_mo": 27020.9921875,
+  "swap_utilise_mo": 578.78515625,
+  "barrettes": [
+   {
+    "emplacement": "P0 CHANNEL A · DIMM 0",
+    "taille_mo": 8192.0,
+    "type": "DDR4",
+    "vitesse_mts": 3200,
+    "forme": "SODIMM",
+    "fabricant": "Micron Technology",
+    "reference": "8ATF1G64HZ-3G2J1"
+   },
+   {
+    "emplacement": "P0 CHANNEL B · DIMM 0",
+    "taille_mo": 16384.0,
+    "type": "DDR4",
+    "vitesse_mts": 3200,
+    "forme": "SODIMM",
+    "fabricant": "Hynix",
+    "reference": "HMAA2GS6AJR8N-XN"
+   }
+  ],
+  "zram": {
+   "donnees_mo": 540.8828125,
+   "occupe_mo": 217.2265625,
+   "taux": 2.5
+  }
+ },
+ "processeur": {
+  "modele": "AMD Ryzen 9 4900HS with Radeon Graphics",
+  "coeurs_physiques": 8,
+  "coeurs_logiques": 16,
+  "sockets": 1,
+  "architecture": "x86_64",
+  "frequence_max_mhz": 3000.0,
+  "virtualisation": "AMD-V",
+  "machine_virtuelle": false,
+  "cache_l2": "512K",
+  "cache_l3": "4096K",
+  "gouverneur": "schedutil"
+ },
+ "ventilateurs": [
+  {
+   "nom": "cpu fan",
+   "tours_min": 2100
+  },
+  {
+   "nom": "gpu fan",
+   "tours_min": 2800
+  }
+ ],
+ "allume_depuis_s": 45296.79
+}

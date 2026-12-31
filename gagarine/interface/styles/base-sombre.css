@@ -1,3 +1,7 @@
 /* Gagarine 1.5.0 : couleurs des séries en thème sombre (plus claires, pour rester lisibles sur fond foncé). */
 @define-color gagarine_ram #62a0ea;
 @define-color gagarine_cpu #c061cb;
+@define-color gagarine_gpu #4cc3cf;
+@define-color gagarine_disque #cdab8f;
+@define-color gagarine_reseau #9a9cf5;
+@define-color gagarine_batterie #c3c95a;

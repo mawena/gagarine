@@ -1,11 +1,13 @@
 """Logique de l'indicateur, sans GTK : niveaux, libellés, contenu du menu, surcharge d'autostart.
 
-Ce module n'importe que la bibliothèque standard (et pas le cœur de Gagarine) : il se teste sans affichage.
+Ce module n'importe que la bibliothèque standard et `gagarine.materiel` (cartes graphiques) : il se teste sans affichage.
 """
 import json
 import os
 import re
 import shlex
+
+from gagarine import materiel
 
 IDENTIFIANT_AUTOSTART = 'io.github.mawena.Gagarine.Indicateur.desktop'
 VIGILANCE_DEFAUT = 85
@@ -172,16 +174,19 @@ def etiquette(pourcent):
     return '%d %%' % round(pourcent)
 
 
-def etiquette_barre(pourcent_ram, cpu=None):
-    """Étiquette de la barre du haut : « RAM 77 % · CPU 23 % » ; sans mesure du processeur, « RAM 77 % »."""
+def etiquette_barre(pourcent_ram, cpu=None, gpu=None):
+    """Étiquette de la barre du haut : « RAM 77 % · CPU 23 % · GPU 5 % » ; ce qui n'est pas mesuré n'est pas écrit."""
     texte = 'RAM ' + etiquette(pourcent_ram)
     if cpu is not None:
         texte += ' · CPU ' + etiquette(cpu)
+    if gpu is not None:
+        texte += ' · GPU ' + etiquette(gpu)
     return texte
 
 
 # plus longue étiquette possible : GTK réserve cette largeur pour que la barre ne bouge pas quand les chiffres changent
 ETIQUETTE_LARGEUR = etiquette_barre(100, 100)
+ETIQUETTE_LARGEUR_GPU = etiquette_barre(100, 100, 100)     # poste avec une carte graphique qui se mesure
 
 SEUIL_ACTIF_COEURS = 0.5     # un programme n'est cité dans le menu qu'à partir de ce nombre de cœurs
 
@@ -340,7 +345,7 @@ def commande_menage(identifiant, base=None):
     return list(base or ['gagarine']) + ['menage', 'arreter', identifiant]
 
 
-def tooltip(niv, nb_figes, cpu=None):
+def tooltip(niv, nb_figes, cpu=None, gpu=None):
     """Infobulle : état de la RAM, puis le processeur (« · processeur 23 % ») quand il est mesuré."""
     if nb_figes:
         texte = 'Gagarine : %d programme%s figé%s' % (nb_figes, 's' if nb_figes > 1 else '', 's' if nb_figes > 1 else '')
@@ -349,7 +354,20 @@ def tooltip(niv, nb_figes, cpu=None):
                  ALERTE: 'Gagarine : RAM au seuil'}[niv]
     if cpu is not None:
         texte += ' · processeur %s' % etiquette(cpu)
+    if gpu is not None:
+        texte += ' · GPU %s' % etiquette(gpu)
     return texte
+
+
+def utilisation_gpu(cartes):
+    """Occupation de la carte graphique la plus active, None si aucune ne se mesure."""
+    carte = materiel.carte_principale(cartes)
+    return carte.get('utilisation') if carte else None
+
+
+def lignes_gpu(cartes):
+    """Une ligne de menu par carte graphique."""
+    return [materiel.ligne_gpu(c) for c in cartes or []]
 
 
 # --- Contenu du menu ---------------------------------------------------------------------------------------------------
@@ -360,7 +378,7 @@ def tooltip(niv, nb_figes, cpu=None):
 #   ('action', identifiant, texte)        ligne cliquable
 #   ('menage', titre, ((id, titre, action), …))  sous-menu du ménage (une action par candidat, avec confirmation)
 
-def contenu_menu(pourcent, etat, file_etat, utilisateur=None, menage=None, cpu=None):
+def contenu_menu(pourcent, etat, file_etat, utilisateur=None, menage=None, cpu=None, gpus=None):
     elements = [('info', ligne_ram(pourcent, etat))]
     swap = ligne_swap(etat)
     if swap:
@@ -368,6 +386,7 @@ def contenu_menu(pourcent, etat, file_etat, utilisateur=None, menage=None, cpu=N
     for ligne in (ligne_processeur(cpu, etat), ligne_plus_actif(etat)):     # 1.4.0 : absentes sans mesure
         if ligne:
             elements.append(('info', ligne))
+    elements += [('info', ligne) for ligne in lignes_gpu(gpus)]
     elements.append(('sep',))
     liste = figes(etat)
     if liste:
