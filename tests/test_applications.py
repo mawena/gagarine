@@ -273,6 +273,9 @@ class TestRegroupement(Base):
     def setUp(self):
         super().setUp()
         (self.bureau[0] / 'com.google.Chrome.desktop').write_text('[Desktop Entry]\nName=Google Chrome\n')
+        perso = self.home / '.local/share/applications'          # la commande cherche ici, que Chrome soit installé ou non
+        perso.parent.mkdir(parents=True)
+        perso.symlink_to(self.bureau[0])
         self.systemd.scopes['app-com.google.Chrome-555.scope'] = {'memoire': 300 * MO, 'plafond': None}
         self.systemd.scopes['app-gnome-com.microsoft.VSCode-777.scope'] = {'memoire': 100 * MO, 'plafond': None}
 

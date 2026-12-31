@@ -1,7 +1,8 @@
 """Indicateur de la barre du haut : GTK 3 + AyatanaAppIndicator3, dans son propre processus.
 
 Il ne parle au cœur de Gagarine qu'à travers la ligne de commande (`gagarine etat --json`, `gagarine file --etat --json`,
-`gagarine menage --json`, `gagarine menage arreter ID`, `gagarine reprendre|arreter PID`). La RAM est lue directement dans /proc/meminfo, le processeur dans /proc/stat (chaque seconde, moyenne sur 3 s). Il ne bloque et ne plante jamais :
+`gagarine menage --json`, `gagarine menage arreter ID`, `gagarine reprendre|arreter PID`). La RAM est lue directement dans /proc/meminfo, le processeur dans /proc/stat (chaque seconde, moyenne sur 3 s), les
+cartes graphiques dans /sys et par nvidia-smi. Il ne bloque et ne plante jamais :
 quoi qu'il arrive à la commande, l'étiquette montre la RAM.
 """
 import fcntl
@@ -13,11 +14,13 @@ import sys
 import time
 from collections import deque
 
+from gagarine import materiel
 from gagarine.indicateur import logique
 
 INTERVALLE_S = 2
 FENETRE_CPU_S = 3   # le CPU de l'étiquette est une moyenne sur 3 s (relevés chaque seconde)
 INTERVALLE_TOOLTIP_S = 10   # l'infobulle (qui cite le CPU) n'est refaite qu'à ce rythme
+PAS_NVIDIA_S, PAS_NVIDIA_REPOS_S = 4, 60   # nvidia-smi : rarement quand la carte ne fait rien, pour la laisser dormir
 DELAI_MAX_S = 6  # une commande plus lente est arrêtée
 AIDE = """Usage : gagarine-indicateur [--afficher | --masquer | --aide]
 
@@ -84,6 +87,10 @@ class Indicateur:
         self.cpu = None
         self.releves_cpu = deque(maxlen=FENETRE_CPU_S + 1)
         self.tooltip_instant = 0.0
+        self.gpus = []
+        self.cartes = materiel.Cartes(materiel.Lecteur())
+        self.sonde_nvidia = materiel.SondeNvidia(PAS_NVIDIA_S, PAS_NVIDIA_REPOS_S)
+        self.nvidia_en_cours = False
         self.en_cours = False
         self.menu_actuel = None
         self.icone_actuelle = None
@@ -107,11 +114,28 @@ class Indicateur:
                 self.pourcent = logique.ram_depuis_meminfo(f.read())
         except OSError:
             self.pourcent = None
+        self.lire_gpu()
         self.rafraichir_affichage()
         if not self.en_cours:  # jamais deux appels en même temps
             self.en_cours = True
             self.lancer(['etat', '--json'], self.apres_etat)
         return True
+
+    def lire_gpu(self):
+        """Cartes graphiques : lecture de /sys, et nvidia-smi sans attendre (sa réponse sert au relevé suivant)."""
+        try:
+            maintenant = time.monotonic()
+            self.gpus = self.cartes.mesurer(maintenant, self.sonde_nvidia.cartes)
+            if not self.nvidia_en_cours and self.sonde_nvidia.a_lire(maintenant, self.cartes.nvidia_eveillee()):
+                self.nvidia_en_cours = True
+                self.lancer_texte(self.sonde_nvidia.commande(), self.apres_nvidia, materiel.DELAI_NVIDIA_S)
+        except Exception as e:  # une carte inattendue ne doit pas priver de la RAM
+            self.gpus = []
+            print('gagarine-indicateur : carte graphique : %s' % e, file=sys.stderr)
+
+    def apres_nvidia(self, sortie):
+        self.nvidia_en_cours = False
+        self.sonde_nvidia.noter(time.monotonic(), sortie)
 
     def lire_cpu(self):
         """Un relevé de /proc/stat ; le CPU affiché est la moyenne glissante des relevés des 3 dernières secondes."""
@@ -131,9 +155,14 @@ class Indicateur:
 
     def lancer(self, arguments, suite):
         """Lance `gagarine <arguments>` sans bloquer ; suite(dictionnaire ou None) est appelée à la fin."""
+        self.lancer_texte(logique.commande_gagarine() + arguments,
+                          lambda sortie: suite(logique.lire_json(sortie) if sortie is not None else None), DELAI_MAX_S)
+
+    def lancer_texte(self, commande, suite, delai_max):
+        """Lance une commande sans bloquer ; suite(sortie, ou None en cas d'échec) est appelée à la fin."""
         Gio = self.Gio
         try:
-            proc = Gio.Subprocess.new(logique.commande_gagarine() + arguments,
+            proc = Gio.Subprocess.new(commande,
                                       Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
         except self.GLib.Error:
             suite(None)
@@ -149,12 +178,12 @@ class Indicateur:
             fini['oui'] = True
             try:
                 _, sortie, _ = p.communicate_utf8_finish(resultat)
-                donnees = logique.lire_json(sortie) if p.get_successful() else None
+                donnees = sortie if p.get_successful() else None
             except self.GLib.Error:
                 donnees = None
             suite(donnees)
 
-        self.GLib.timeout_add_seconds(DELAI_MAX_S, delai)
+        self.GLib.timeout_add_seconds(delai_max, delai)
         proc.communicate_utf8_async(None, None, lu)
 
     def apres_etat(self, donnees):
@@ -174,15 +203,17 @@ class Indicateur:
     def rafraichir_affichage(self):
         try:
             niv = logique.niveau(self.pourcent, self.etat)
-            texte = logique.etiquette_barre(self.pourcent, self.cpu)
+            gpu = logique.utilisation_gpu(self.gpus)
+            texte = logique.etiquette_barre(self.pourcent, self.cpu, gpu)
             # l'icône garde le niveau de la RAM ; l'infobulle (RAM + CPU) change de temps en temps, pas à chaque seconde
             cle = (niv, len(logique.figes(self.etat)))
             maintenant = time.monotonic()
             if cle != self.icone_actuelle or maintenant - self.tooltip_instant >= INTERVALLE_TOOLTIP_S:
                 self.icone_actuelle, self.tooltip_instant = cle, maintenant
-                self.indic.set_icon_full(logique.nom_icone(niv), logique.tooltip(niv, cle[1], self.cpu))
-            self.indic.set_label(texte, logique.ETIQUETTE_LARGEUR)
-            contenu = logique.contenu_menu(self.pourcent, self.etat, self.file, self.utilisateur, self.menage, self.cpu)
+                self.indic.set_icon_full(logique.nom_icone(niv), logique.tooltip(niv, cle[1], self.cpu, gpu))
+            self.indic.set_label(texte, logique.ETIQUETTE_LARGEUR if gpu is None else logique.ETIQUETTE_LARGEUR_GPU)
+            contenu = logique.contenu_menu(self.pourcent, self.etat, self.file, self.utilisateur, self.menage, self.cpu,
+                                           self.gpus)
             if contenu != self.menu_actuel:
                 self.menu_actuel = contenu
                 self.indic.set_menu(self.construire_menu(contenu))
