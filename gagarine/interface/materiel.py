@@ -189,7 +189,7 @@ class PageProcesseur(PageMateriel):
         self.add(self.section_coeurs)
 
     def maj(self, m):
-        s, fixe, proc = self.source, m['processeur'], self.source.processeur() or {}
+        s, fixe, proc = self.source, m['processeur'] or {}, self.source.processeur() or {}
         self.bloc.set_titre(fixe.get('modele') or 'Processeur')
         frequence = proc.get('frequence_mhz')
         if s.cpu_pourcent is not None:

@@ -1,4 +1,4 @@
-.TH GAGARINE\-INTERFACE 1 "13 novembre 2026" "gagarine 1.5.1" "Commandes de l'utilisateur"
+.TH GAGARINE\-INTERFACE 1 "31 décembre 2026" "gagarine 1.6.0" "Commandes de l'utilisateur"
 .SH NOM
 gagarine\-interface \- interface graphique de Gagarine (GTK 4 et libadwaita)
 .SH SYNOPSIS
@@ -28,9 +28,13 @@ les travaux passés. La page Réglages
 couvre aussi l'anticipation, la pression, les notifications de fin, ntfy (avec un essai), la correction des annonces, le
 ménage automatique et le blocage des sessions Claude Code.
 .PP
+Les pages du groupe Matériel montrent les processus (tableau à trier et à filtrer, avec Arrêter et Forcer l'arrêt pour ses
+propres programmes), le processeur, la mémoire, les cartes graphiques, les disques, le réseau et la batterie, avec leurs
+courbes sur cinq minutes. Le matériel n'est mesuré que fenêtre ouverte, et une carte graphique en veille n'est pas réveillée.
+.PP
 L'interface ne parle au cœur de Gagarine qu'à travers la commande
 .BR gagarine (8)
-(sorties \fB\-\-json\fR, dont \fBhistorique\fR, \fBmenage\fR, \fBapplications\fR et \fBfile appris\fR) et la lecture de /proc/meminfo ; elle tourne sous l'identité de l'utilisateur. Les actions qui
+(sorties \fB\-\-json\fR, dont \fBhistorique\fR, \fBmenage\fR, \fBapplications\fR et \fBfile appris\fR) et la lecture de /proc et de /sys ; elle tourne sous l'identité de l'utilisateur. Les actions qui
 demandent les droits d'administrateur (enregistrer les réglages, piloter le service, arrêter le programme d'un autre
 utilisateur) passent par
 .BR pkexec (1)
@@ -42,7 +46,8 @@ gir1.2\-adw\-1) ; s'il en manque, le programme dit quel paquet installer.
 .SH OPTIONS
 .TP
 .BI \-\-page " PAGE"
-Ouvre la page demandée : \fBapercu\fR, \fBprogrammes\fR, \fBfile\fR, \fBjournal\fR ou \fBreglages\fR.
+Ouvre la page demandée : \fBapercu\fR, \fBprogrammes\fR, \fBfile\fR, \fBjournal\fR, \fBreglages\fR, \fBprocessus\fR,
+\fBprocesseur\fR, \fBmemoire\fR, \fBgpu\fR, \fBdisques\fR, \fBreseau\fR ou \fBbatterie\fR.
 .TP
 .BR \-h ", " \-\-help ", " \-\-aide
 Affiche l'aide et quitte (sans ouvrir de fenêtre).
