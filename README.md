@@ -4,7 +4,8 @@ Gagarine est un garde-RAM pour Linux : il empêche la mémoire vive d'un poste d
 réunit tout ce qui protège la mémoire du poste : le **garde** qui fige le programme qui s'emballe, une **file d'attente**
 pour les travaux lourds, le **ménage** des programmes inactifs, un **swap compressé en RAM**, une **interface graphique**
 et un **indicateur** dans la barre du haut. Il montre aussi le **processeur** : utilisation de chaque cœur, programmes les
-plus actifs, température et fréquence. Il se met à jour par `apt upgrade`.
+plus actifs, température et fréquence, et tout le **matériel** : cartes graphiques, disques, réseau, batterie, processus.
+Il se met à jour par `apt upgrade`.
 
 **Site : [mawena.github.io/gagarine](https://mawena.github.io/gagarine/)** — installation par le dépôt APT signé de
 mawena ([apt.mawena.cloud](https://apt.mawena.cloud/)), mises à jour par `sudo apt upgrade`.
@@ -112,8 +113,9 @@ recommandés (`python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `gir1.2-gtk-3.0`, 
 
 ## Interface graphique
 
-Lancer **Gagarine** depuis les applications, ou `gagarine-interface` (option `--page=apercu|programmes|file|journal|reglages`).
-Une barre latérale mène aux cinq pages et montre leur état en direct (RAM en %, programmes figés, travaux en cours), avec
+Lancer **Gagarine** depuis les applications, ou `gagarine-interface` (option `--page=PAGE` : `apercu`, `programmes`, `file`,
+`journal`, `reglages`, `processus`, `processeur`, `memoire`, `gpu`, `disques`, `reseau` ou `batterie`).
+Une barre latérale mène aux pages du garde et à celles du matériel, et montre leur état en direct (RAM en %, programmes figés, travaux en cours), avec
 l'état du service en bas. Les pages prennent toute la largeur de la fenêtre, sur deux ou trois colonnes quand elle est
 large, et s'empilent quand elle est étroite. Thèmes clair et sombre.
 
@@ -123,6 +125,10 @@ large, et s'empilent quand elle est étroite. Thèmes clair et sombre.
 | **Programmes** | programmes figés, avec **Reprendre** et **Arrêter** ; **Fuites en cours** ; **Ménage** des programmes inactifs ; **Applications du bureau** et leur plafond mémoire ; les dix plus gros programmes et les dix plus actifs (processeur) |
 | **File d'attente** | travaux en cours (plusieurs à la fois, avec les cœurs qu'ils utilisent) et en attente avec leur priorité et le motif de l'attente, **Annuler**, **Priorité…**, **Voir la sortie**, **Nouveau travail…** ; **Mémoire apprise** de chaque travail, avec sa tendance ; **Travaux passés** avec leur pic et leurs cœurs en moyenne |
 | **Journal** | tous les événements (garde, file, ménage, service), groupés par jour, avec filtre par type et recherche |
+| **Processus** | tous les programmes dans un tableau à trier et à filtrer : mémoire, processeur, carte graphique, mémoire vidéo, lecture et écriture ; **Arrêter** et **Forcer l'arrêt** de ses propres programmes |
+| **Processeur**, **Mémoire** | courbes de cinq minutes, chaque cœur, caches, ventilateurs ; répartition de la RAM, swap, zram, barrettes |
+| **Carte graphique** | pour chaque carte : utilisation, mémoire vidéo, température, puissance, fréquences, encodage et décodage vidéo, pilote, programmes qui s'en servent |
+| **Disques**, **Réseau**, **Batterie** | débits et temps occupé, volumes et place libre ; débits, adresses, Wi-Fi ; charge, puissance, santé, cycles |
 | **Réglages** | seuils, anticipation et pression, délais, bridage, notifications (fin de travail, téléphone), file (travaux en parallèle), fuites, ménage, sessions Claude, programmes protégés ; service ; essai ; affichage de l'indicateur |
 
 Les actions d'administrateur (réglages, service, essai en administrateur, programme d'un autre utilisateur) passent par
@@ -134,15 +140,18 @@ la RAM est pleine : tout ce qu'elle demande au système se fait en arrière-plan
 | ![Programmes : figés, fuites, plus gros, plus actifs, ménage](docs/captures/programmes-large.png) | ![File d'attente : travaux en colonnes, mémoire apprise, travaux passés](docs/captures/file-large.png) |
 | ![Journal groupé par jour](docs/captures/journal-large.png) | ![Réglages en deux colonnes](docs/captures/reglages-large.png) |
 | ![Aperçu en thème clair](docs/captures/apercu-clair.png) | ![Fenêtre étroite](docs/captures/etroit.png) |
+| ![Cartes graphiques](docs/captures/gpu.png) | ![Tableau des processus](docs/captures/processus.png) |
+| ![Disques et volumes](docs/captures/disques.png) | ![Mémoire : répartition, swap et barrettes](docs/captures/memoire.png) |
 | ![Processeur dans l'aperçu](docs/captures/apercu-processeur.png) | ![Programmes les plus actifs](docs/captures/programmes-actifs.png) |
 
 *Captures faites avec des données d'exemple.*
 
 ## Indicateur de la barre du haut
 
-`gagarine-indicateur` affiche la RAM et le processeur en pourcentage dans la barre du haut (« RAM 77 % · CPU 23 % »),
+`gagarine-indicateur` affiche la RAM et le processeur en pourcentage dans la barre du haut (« RAM 77 % · CPU 23 % »,
+et « · GPU 5 % » s'il y a une carte graphique lisible),
 avec une icône qui change selon le niveau de la RAM (normal, vigilance, alerte). Son menu montre la RAM, le swap, le
-processeur (charge, température, programme le plus actif) et les travaux en file, et permet de **reprendre** ou
+processeur (charge, température, programme le plus actif), chaque carte graphique et les travaux en file, et permet de **reprendre** ou
 d'**arrêter** chaque programme figé, de faire le **ménage** des programmes inactifs, d'**ouvrir Gagarine** ou de
 **masquer l'indicateur**. Il se lance à l'ouverture de
 session ; `gagarine-indicateur --masquer` ou `--afficher` (ou l'interrupteur des réglages) le désactive ou le réactive.
@@ -177,6 +186,25 @@ Les plus actifs :
 `gagarine etat --json` (`processeur`). Le processeur apparaît aussi dans l'interface, l'indicateur, la ligne
 d'état des sessions Claude Code, l'historique et la file d'attente (cœurs utilisés par chaque travail). Gagarine
 **n'agit jamais** sur un programme à cause du processeur : ses actions restent réservées à la RAM.
+
+## Carte graphique et matériel
+
+```
+$ gagarine gpu
+NVIDIA GeForce RTX 2060 with Max-Q Design : 46 % · 2,8 Go sur 6,0 Go · 61 °C · 38 W · 1455 MHz
+AMD Radeon Vega Series : 21 % · 455 Mo sur 512 Mo · 44 °C · 5,0 W · 400 MHz
+```
+
+![Page Carte graphique : utilisation, mémoire vidéo, température et puissance de deux cartes](docs/captures/gpu.png)
+
+- **NVIDIA** : par `nvidia-smi`, fourni avec le pilote propriétaire. **AMD** : par le pilote `amdgpu`. **Intel** (`i915`,
+  `xe`) : utilisation déduite du temps de repos de la carte ; les autres mesures dépendent du modèle. Avec le pilote libre
+  `nouveau`, la carte est nommée mais son utilisation n'est pas lisible.
+- Une carte NVIDIA en veille n'est jamais réveillée par la mesure : Gagarine affiche « en veille ». Quand elle ne fait rien,
+  il l'interroge de moins en moins souvent, pour la laisser s'endormir.
+- Tout est lu sans droits d'administrateur. Une mesure que le matériel ne donne pas est omise, jamais inventée.
+- L'application ne mesure le matériel que lorsqu'elle est ouverte, et les processus que lorsque leur page est affichée. Le
+  service, lui, ne s'en occupe pas : Gagarine n'agit que pour la mémoire vive.
 
 ## File d'attente des travaux lourds
 
@@ -274,6 +302,8 @@ niveau (la température s'ajoute quand le processeur chauffe).
 |---|---|
 | `gagarine etat [--json]` | RAM, processeur, swap, service, programmes figés, plus gros et plus actifs, file, derniers événements |
 | `gagarine processeur [--json]` | processeur : modèle, cœurs, utilisation de chaque cœur, température, fréquence, charge, pression, programmes les plus actifs |
+| `gagarine gpu [--json]` | cartes graphiques : utilisation, mémoire vidéo, température, puissance, fréquence |
+| `gagarine materiel [--json]` | cartes graphiques, disques, réseau, batterie, mémoire et barrettes |
 | `gagarine reprendre PID` | relance un programme figé par Gagarine (il reste bridé) |
 | `gagarine arreter PID` | arrête un programme figé par Gagarine |
 | `gagarine file [--priorite NIVEAU] …` | file d'attente des travaux lourds (voir plus haut) ; `gagarine file appris` : mémoire apprise ; `gagarine file priorite PID\|TICKET NIVEAU` |
@@ -382,6 +412,7 @@ gagarine/                 le programme (paquet Python)
   applications.py         plafond mémoire des applications du bureau
   historique.py           historique de 7 jours
   processeur.py           mesure du processeur (cœurs, programmes actifs, température, fréquence)
+  materiel.py             cartes graphiques, disques, réseau, batterie, mémoire, processus
   claude.py               hook des sessions Claude Code
   ligne.py                ligne d'état des sessions Claude Code
   ntfy.py                 alertes sur le téléphone

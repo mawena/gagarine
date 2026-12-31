@@ -474,13 +474,14 @@ def commande_service(args, ctx):
 #   COMMANDES = {'nom': fonction(args, ctx) -> code de sortie}
 #   AIDE_COMMANDES = '  nom ARGUMENTS…                description\n…'   (lignes ajoutées à l'aide)
 # Un module absent est ignoré ; un module présent mais cassé fait échouer la commande avec son erreur.
-EXTENSIONS = ('claude', 'menage', 'historique', 'applications', 'ntfy', 'ligne', 'processeur')
+EXTENSIONS = ('claude', 'menage', 'historique', 'applications', 'ntfy', 'ligne', 'processeur', 'materiel')
 
 
 # Quelle extension porte quelle commande, pour n'importer que celle-là (tests/test_cli.py vérifie l'accord avec les
 # COMMANDES de chaque module). Une commande absente d'ici est quand même cherchée dans toutes les extensions.
 COMMANDES_EXTENSIONS = {'hook-claude': 'claude', 'menage': 'menage', 'historique': 'historique',
-                        'applications': 'applications', 'ntfy': 'ntfy', 'ligne-etat': 'ligne', 'processeur': 'processeur'}
+                        'applications': 'applications', 'ntfy': 'ntfy', 'ligne-etat': 'ligne', 'processeur': 'processeur',
+                        'materiel': 'materiel', 'gpu': 'materiel'}
 
 
 def charger_extensions(noms=EXTENSIONS, importer=None):

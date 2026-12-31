@@ -1,0 +1,77 @@
+/* Gagarine 1.6.0 : pages Matériel, tableau des processus, tuiles de l'Aperçu. Jetons et classes communes : base.css. */
+flowbox.grille > flowboxchild,
+flowbox.fiche > flowboxchild {
+  padding: 0;
+  background: none;
+}
+.titre-mesure {
+  font-size: 13px;
+  font-weight: 600;
+  color: alpha(@window_fg_color, 0.72);
+}
+.mesure .lecture {
+  font-size: 32px;
+}
+.valeur-fiche {
+  font-size: 14px;
+  font-feature-settings: "tnum";
+}
+.coeur {
+  padding: 10px 12px 8px 12px;
+}
+.valeur-coeur {
+  font-size: 13px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+/* Remplissage d'un volume : neutre, puis ambre et rouge quand il se remplit. */
+levelbar.jauge-volume > trough {
+  min-height: 6px;
+}
+levelbar.jauge-volume > trough > block {
+  min-height: 6px;
+}
+levelbar.jauge-volume > trough > block.filled {
+  background-color: alpha(@window_fg_color, 0.5);
+}
+levelbar.jauge-volume.vigilance > trough > block.filled {
+  background-color: @gagarine_vigilance;
+}
+levelbar.jauge-volume.alerte > trough > block.filled {
+  background-color: @gagarine_alerte;
+}
+
+/* Tuiles de l'Aperçu : tout le bouton mène à la page de l'appareil. */
+button.tuile {
+  padding: 14px 16px 12px 16px;
+  font-weight: normal;
+}
+.tuile .valeur-tuile {
+  font-size: 22px;
+  font-weight: 300;
+  font-feature-settings: "tnum";
+}
+
+/* Titre du groupe « Matériel » dans la barre latérale. */
+.groupe-nav {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 14px 12px 4px 12px;
+  color: alpha(@window_fg_color, 0.62);
+}
+
+.tableau-processus {
+  border-top: 1px solid alpha(@window_fg_color, 0.1);
+}
+.tableau-processus columnview {
+  background: none;
+}
+.tableau-processus columnview > header > button:first-child,
+.tableau-processus columnview > listview > row > cell:first-child {
+  padding-left: 28px;
+}
+.tableau-processus columnview > header > button:last-child,
+.tableau-processus columnview > listview > row > cell:last-child {
+  padding-right: 20px;
+}

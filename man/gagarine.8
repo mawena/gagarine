@@ -1,4 +1,4 @@
-.TH GAGARINE 8 "13 novembre 2026" "gagarine 1.5.1" "Administration système"
+.TH GAGARINE 8 "31 décembre 2026" "gagarine 1.6.0" "Administration système"
 .SH NOM
 gagarine \- garde\-RAM : empêche la mémoire vive de se remplir au point de figer le poste
 .SH SYNOPSIS
@@ -10,6 +10,12 @@ gagarine \- garde\-RAM : empêche la mémoire vive de se remplir au point de fig
 .RB [ \-\-json ]
 .br
 .B gagarine processeur
+.RB [ \-\-json ]
+.br
+.B gagarine gpu
+.RB [ \-\-json ]
+.br
+.B gagarine materiel
 .RB [ \-\-json ]
 .br
 .B gagarine reprendre
@@ -148,6 +154,16 @@ par cœur, \fBnull\fR si le processeur n'est pas hybride), \fBmodele\fR, \fBchar
 \fBchaud\fR, \fBfrequence_mhz\fR, \fBfrequence_max_mhz\fR et \fBplus_actifs\fR (pid, nom, coeurs : cœurs utilisés,
 pourcent : part du processeur, utilisateur, noyau). Une valeur illisible vaut \fBnull\fR. Gagarine n'agit jamais sur un
 programme à cause du processeur.
+.TP
+.BR gpu " [" \-\-json ]
+Affiche chaque carte graphique : utilisation, mémoire vidéo, température, puissance et fréquence. NVIDIA est lu par
+.BR nvidia\-smi (1),
+AMD et Intel par \fI/sys\fR. Une carte en veille n'est pas réveillée. Avec \fB\-\-json\fR, une liste d'objets.
+.TP
+.BR materiel " [" \-\-json ]
+Affiche les cartes graphiques, les disques (débits, activité, volumes), le réseau (débits, adresses), la batterie (charge,
+puissance, santé) et la mémoire (répartition, barrettes). Avec \fB\-\-json\fR, un seul objet. Une valeur illisible vaut
+\fBnull\fR ou manque. Aucun droit d'administrateur n'est nécessaire.
 .TP
 .BI reprendre " PID"
 Relance un programme figé. Il reste bridé.

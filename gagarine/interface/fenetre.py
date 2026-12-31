@@ -6,16 +6,20 @@ gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gio, Gtk, Pango
 
-from . import donnees
+from . import donnees, donnees_materiel
 from .apercu import PageApercu
 from .file_attente import PageFile
 from .journal import PageJournal
+from .materiel import PageBatterie, PageDisques, PageGpu, PageMemoire, PageProcesseur, PageReseau
 from .outils import Voyant, changer_classe
+from .processus import PageProcessus
 from .programmes import PageProgrammes
 from .reglages import PageReglages
 from .source import Source
 
-PAGES = ['apercu', 'programmes', 'file', 'journal', 'reglages']
+PAGES_MATERIEL = ['processus', 'processeur', 'memoire', 'gpu', 'disques', 'reseau', 'batterie']      # 1.6.0
+PAGES = ['apercu', 'programmes', 'file', 'journal', 'reglages'] + PAGES_MATERIEL
+CHIFFRES = '1234567890'          # Ctrl+chiffre ; les pages suivantes n'en ont pas
 ETROITE = 'max-width: 640sp'     # en dessous, la barre latérale se replie : le contenu d'abord, la liste derrière un retour
 
 
@@ -29,7 +33,8 @@ class Fenetre(Adw.ApplicationWindow):
         # pages (Adw.PreferencesPage ou outils.PageLarge : les deux ont un nom, un titre et une icône)
         self.pile = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
         self.pages = {}
-        for classe in (PageApercu, PageProgrammes, PageFile, PageJournal, PageReglages):
+        for classe in (PageApercu, PageProgrammes, PageFile, PageJournal, PageReglages, PageProcessus, PageProcesseur,
+                       PageMemoire, PageGpu, PageDisques, PageReseau, PageBatterie):
             page = classe(self)
             self.pages[page.get_name()] = page
             self.pile.add_named(page, page.get_name())
@@ -63,7 +68,7 @@ class Fenetre(Adw.ApplicationWindow):
         self.aller_a('apercu')
         for signal in ('erreurs', 'etat'):
             self.source.connect(signal, lambda *_: self.maj_banniere())
-        for signal in ('ram', 'etat', 'file'):
+        for signal in ('ram', 'etat', 'file', 'materiel'):
             self.source.connect(signal, lambda *_: self.maj_compteurs())
         self.source.connect('etat', lambda *_: self.maj_service())
         self.source.connect('erreurs', lambda *_: self.maj_service())
@@ -91,6 +96,7 @@ class Fenetre(Adw.ApplicationWindow):
             ligne.set_child(boite)
             self.liste.append(ligne)
             self.lignes_nav[nom], self.compteurs[nom] = ligne, compteur
+        self.liste.set_header_func(self._titre_groupe)
         self.liste.connect('row-selected', self._ligne_choisie)
         self.liste.connect('row-activated', lambda *_: self.split.set_show_content(True))
         defilement = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=self.liste)
@@ -123,6 +129,13 @@ class Fenetre(Adw.ApplicationWindow):
         vue.add_bottom_bar(bas)
         return vue
 
+    @staticmethod
+    def _titre_groupe(ligne, _avant):
+        if ligne.nom == PAGES_MATERIEL[0] and ligne.get_header() is None:
+            titre = Gtk.Label(label='Matériel', xalign=0)
+            titre.add_css_class('groupe-nav')
+            ligne.set_header(titre)
+
     def _ligne_choisie(self, _liste, ligne):
         if ligne is not None:
             self._montrer(ligne.nom)
@@ -134,7 +147,9 @@ class Fenetre(Adw.ApplicationWindow):
 
     def maj_compteurs(self):
         s = self.source
-        for nom, (texte, classe) in donnees.compteurs_navigation(s.ram_pourcent, s.etat, s.file).items():
+        compteurs = donnees.compteurs_navigation(s.ram_pourcent, s.etat, s.file)
+        compteurs.update({n: (t, None) for n, t in donnees_materiel.compteurs(s.materiel, s.cpu_pourcent).items()})
+        for nom, (texte, classe) in compteurs.items():
             c = self.compteurs[nom]
             c.set_visible(bool(texte))
             if texte:
@@ -169,7 +184,7 @@ class Fenetre(Adw.ApplicationWindow):
             a.connect('activate', lambda *_: rappel())
             self.add_action(a)
             self.get_application().set_accels_for_action(f'win.{nom}', accel)
-        for i, nom in enumerate(PAGES, 1):
+        for i, nom in zip(CHIFFRES, PAGES):
             action(f'page-{nom}', lambda n=nom: self.aller_a(n), [f'<Control>{i}'])
         action('nouveau-travail', lambda: (self.aller_a('file'), self.pages['file'].nouveau_travail()), ['<Control>n'])
         action('rechercher', lambda: (self.aller_a('journal'), self.pages['journal'].focaliser_recherche()), ['<Control>f'])
@@ -197,8 +212,8 @@ class Fenetre(Adw.ApplicationWindow):
         def raccourci(accel, titre):
             return (f'<child><object class="GtkShortcutsShortcut"><property name="accelerator">{accel}</property>'
                     f'<property name="title">{titre}</property></object></child>')
-        pages = ''.join(raccourci(f'&lt;Control&gt;{i}', t) for i, t in enumerate(
-            ['Aperçu', 'Programmes', 'File d’attente', 'Journal', 'Réglages'], 1))
+        pages = ''.join(raccourci(f'&lt;Control&gt;{i}', t) for i, t in zip(
+            CHIFFRES, (self.pages[n].get_title() for n in PAGES)))
         general = (raccourci('&lt;Control&gt;n', 'Nouveau travail') + raccourci('&lt;Control&gt;f', 'Rechercher dans le journal') +
                    raccourci('&lt;Control&gt;question', 'Raccourcis clavier') + raccourci('&lt;Control&gt;q', 'Quitter'))
         fenetre = Gtk.Builder.new_from_string(xml % (pages, general), -1).get_object('w')

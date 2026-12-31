@@ -3,6 +3,7 @@ import io
 import json
 import signal
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -845,6 +846,9 @@ class TestPosteReel(unittest.TestCase):
                              env=dict(os.environ, GAGARINE_TEMOIN='42'))
         self.addCleanup(p.wait)
         self.addCleanup(p.kill)
+        limite = time.monotonic() + 5
+        while not poste.arguments(p.pid) and time.monotonic() < limite:      # le noyau remplit cmdline juste après l'exec
+            time.sleep(0.01)
         self.assertEqual(poste.exe(p.pid), os.path.realpath(sys.executable))
         self.assertEqual(poste.arguments(p.pid)[-1], 'argument-témoin')
         self.assertEqual(poste.parent(p.pid), os.getpid())

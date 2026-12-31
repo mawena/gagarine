@@ -4,6 +4,11 @@
 /* Séries : bleu pour la RAM, violet pour le processeur. */
 @define-color gagarine_ram #3584e4;
 @define-color gagarine_cpu #9141ac;
+/* Matériel (1.6.0) : une teinte par appareil, hors du vert, de l'ambre et du rouge réservés aux états. */
+@define-color gagarine_gpu #0d8a94;
+@define-color gagarine_disque #986a44;
+@define-color gagarine_reseau #5b5bd6;
+@define-color gagarine_batterie #7a7f1d;
 
 /* Niveaux : seulement pour dire l'état (calme, vigilance, alerte). */
 @define-color gagarine_calme @success_color;
@@ -19,6 +24,10 @@
 /* Sondes des dessins Cairo (graphiques.Palette) : étiquettes cachées dont la couleur est le jeton. */
 .sonde-ram { color: @gagarine_ram; }
 .sonde-cpu { color: @gagarine_cpu; }
+.sonde-gpu { color: @gagarine_gpu; }
+.sonde-disque { color: @gagarine_disque; }
+.sonde-reseau { color: @gagarine_reseau; }
+.sonde-batterie { color: @gagarine_batterie; }
 .sonde-calme { color: @gagarine_calme; }
 .sonde-vigilance { color: @gagarine_vigilance; }
 .sonde-alerte { color: @gagarine_alerte; }

@@ -359,7 +359,7 @@ class TestFenetre(unittest.TestCase):
         self.assertTrue(attendre(lambda: f.source.etat and f.source.processeur() and f.source.cpu_pourcent is not None))
         self.assertTrue(page.groupe_cpu.get_visible())
         self.assertIn('%', page.cpu_pourcent.get_label())
-        self.assertIn('14 cœurs', page.cpu_detail.get_label() + page.cpu_legende.get_label())      # service : 14 cœurs logiques
+        self.assertIn(f'{len(f.source.cpu_coeurs)} cœurs', page.cpu_detail.get_label())      # cœurs de ce poste, lus sur place
         self.assertIn('Ultra 7', page.cpu_legende.get_label())
         self.assertIn('2 cœurs performants (P, 4 fils) et 10 économes (E)', page.cpu_legende.get_label())
         self.assertIn(page.cpu_statut.get_label(), ('Calme', 'Occupé', 'Saturé'))

@@ -16,6 +16,7 @@
       <li>reprendre ou arrêter un programme figé ;</li>
       <li>gérer la file d’attente des travaux lourds, qui passent un par un dans une limite de mémoire ;</li>
       <li>consulter le journal, modifier les réglages et vérifier la protection par un essai sans risque ;</li>
+      <li>suivre le processeur, les cartes graphiques, les disques, le réseau, la batterie et tous les processus ;</li>
       <li>afficher la RAM dans la barre du haut.</li>
     </ul>
   </description>
@@ -28,6 +29,10 @@
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/mawena/gagarine/main/docs/captures/apercu-large.png</image>
       <caption>Aperçu : phrase d’état, échelle graduée de la RAM, cœurs du processeur et courbe</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/mawena/gagarine/main/docs/captures/gpu.png</image>
+      <caption>Cartes graphiques : utilisation, mémoire vidéo, température et puissance</caption>
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/mawena/gagarine/main/docs/captures/programmes-large.png</image>
@@ -62,6 +67,11 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="1.6.0" date="2026-12-31">
+      <description>
+        <p>Carte graphique et matériel : pages Processus, Processeur, Mémoire, Carte graphique, Disques, Réseau et Batterie, tuiles dans l’aperçu, GPU dans la barre du haut, commandes « gagarine gpu » et « gagarine materiel ».</p>
+      </description>
+    </release>
     <release version="1.5.1" date="2026-11-13">
       <description>
         <p>Correctif : le ménage ne relance plus LM Studio. L’indicateur appelait « lms ps » toutes les 2 s dès qu’une ligne de commande citait LM Studio, et « lms » démarrait alors LM Studio. LM Studio est maintenant reconnu par son vrai programme, « lms ps » est mis en cache 60 s, et une instance démarrée par erreur par un appel de Gagarine est arrêtée aussitôt.</p>

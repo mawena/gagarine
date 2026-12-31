@@ -7,6 +7,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+## [1.6.0] - 2026-12-31
+
+### Ajouté
+- **Carte graphique** : utilisation, mémoire vidéo, température, puissance, fréquences et programmes qui s'en servent, pour
+  chaque carte NVIDIA, AMD ou Intel. Une carte NVIDIA en veille n'est jamais réveillée par la mesure.
+- **Sept pages Matériel** dans l'application, sur le modèle de GNOME Ressources : Processus (tableau à trier et à filtrer,
+  Arrêter et Forcer l'arrêt), Processeur, Mémoire, Carte graphique, Disques, Réseau et Batterie, avec cinq minutes de
+  courbes. Tuiles du matériel dans l'Aperçu et valeurs en direct dans la barre latérale.
+- **Indicateur** : « GPU 5 % » à côté de la RAM et du processeur, et une ligne par carte dans le menu.
+- Commandes `gagarine gpu` et `gagarine materiel`, avec `--json`.
+
+### Corrigé
+- Deux tests dépendaient du poste qui les lançait (nombre de cœurs, présence de Chrome).
+
 ## [1.5.3] - 2026-11-17
 
 ### Modifié

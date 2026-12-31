@@ -240,3 +240,9 @@ ligne de commande citait LM Studio (commande Bash, `tail` d'un journal, crashpad
 - [x] Release GitHub 1.5.3
 - [ ] Publier 1.5.3 et `mawena-depot` dans l'ancien dépôt (clé « Gagarine APT » sur le PC de Charles seulement)
 - [ ] Mai 2027 : archiver l'ancien dépôt (page qui renvoie au dépôt unique)
+
+## Phase 36 — Matériel et carte graphique (1.6.0, 31/12/2026)
+
+- [x] Moteur `materiel.py` (NVIDIA, AMD, Intel, disques, réseau, batterie, mémoire, processus), commandes `gpu` et `materiel`
+- [x] Sept pages Matériel sur le modèle de GNOME Ressources, tuiles de l'aperçu, GPU dans l'indicateur
+- [x] Tests (faux `/sys` et `/proc`, pages GTK), documentation, captures, release 1.6.0
